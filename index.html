@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>对联检测工具 · 平仄 & 对仗</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1a0a00;
+  --paper: #f5ead0;
+  --vermilion: #c0392b;
+  --vermilion-light: #e74c3c;
+  --gold: #b8860b;
+  --shadow: rgba(26,10,0,0.12);
+  --ping: #c0392b;
+  --ze: #1a6b3a;
+  --match: #1a6b3a;
+  --warn-c: #c07d0b;
+  --fail: #c0392b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Noto Serif SC', serif;
+  min-height: 100vh;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 29px, rgba(180,140,80,0.13) 29px, rgba(180,140,80,0.13) 30px),
+    repeating-linear-gradient(90deg, transparent, transparent 29px, rgba(180,140,80,0.07) 29px, rgba(180,140,80,0.07) 30px);
+  padding: 40px 20px 70px;
+}
+.container { max-width: 900px; margin: 0 auto; }
+
+.header { text-align: center; margin-bottom: 44px; }
+.header::before, .header::after {
+  content: ''; display: block; height: 3px;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--vermilion), var(--gold), transparent);
+  margin: 10px auto; width: 80%;
+}
+.header h1 {
+  font-size: 2.6rem; font-weight: 900; letter-spacing: 0.3em;
+  color: var(--vermilion); padding: 10px 0;
+  text-shadow: 2px 2px 0 rgba(192,57,43,0.18), 3px 3px 8px rgba(0,0,0,0.08);
+}
+.header .subtitle { font-size: 0.85rem; color: var(--gold); letter-spacing: 0.25em; margin-top: 2px; }
+
+.couplet-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 22px; }
+.input-group { position: relative; }
+.input-label {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 0.95rem; font-weight: 700; color: var(--vermilion);
+  margin-bottom: 9px; letter-spacing: 0.1em;
+}
+.label-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--vermilion); color: white; font-size: 0.75rem; font-weight: 700;
+}
+.label-badge.xia { background: var(--gold); }
+textarea {
+  width: 100%; height: 78px; padding: 13px 15px;
+  border: 2px solid rgba(184,134,11,0.35); border-radius: 4px;
+  background: rgba(255,255,255,0.6);
+  font-family: 'Noto Serif SC', serif; font-size: 1.2rem; color: var(--ink);
+  resize: none; outline: none; letter-spacing: 0.15em;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+textarea:focus { border-color: var(--vermilion); box-shadow: 0 0 0 3px rgba(192,57,43,0.1); background: rgba(255,255,255,0.88); }
+textarea::placeholder { color: rgba(26,10,0,0.28); font-size: 0.95rem; }
+
+.btn-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 34px; flex-wrap: wrap; }
+.btn {
+  padding: 11px 30px; border: none; border-radius: 3px;
+  font-family: 'Noto Serif SC', serif; font-size: 0.95rem;
+  font-weight: 700; letter-spacing: 0.15em; cursor: pointer; transition: all 0.18s;
+}
+.btn-primary { background: var(--vermilion); color: white; box-shadow: 3px 3px 0 rgba(192,57,43,0.28), 0 4px 14px rgba(192,57,43,0.22); }
+.btn-primary:hover { background: var(--vermilion-light); transform: translateY(-1px); }
+.btn-secondary { background: transparent; color: var(--gold); border: 2px solid var(--gold); }
+.btn-secondary:hover { background: rgba(184,134,11,0.08); transform: translateY(-1px); }
+
+.result-section { display: none; animation: fadeIn 0.35s ease; }
+.result-section.show { display: block; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+
+.result-card {
+  background: rgba(255,255,255,0.52); border: 1px solid rgba(184,134,11,0.28);
+  border-radius: 4px; padding: 26px; margin-bottom: 22px;
+  box-shadow: 0 4px 18px var(--shadow); position: relative; overflow: hidden;
+}
+.result-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--vermilion), var(--gold));
+}
+.result-card h3 { font-size: 0.95rem; font-weight: 700; color: var(--gold); letter-spacing: 0.12em; margin-bottom: 16px; padding-left: 4px; }
+
+.verse-display { display: flex; flex-direction: column; gap: 18px; }
+.verse-row { display: flex; align-items: center; gap: 12px; }
+.verse-tag {
+  font-size: 0.75rem; font-weight: 700; color: white;
+  background: var(--vermilion); padding: 3px 9px; border-radius: 2px;
+  white-space: nowrap; flex-shrink: 0; min-width: 46px; text-align: center; letter-spacing: 0.05em;
+}
+.verse-tag.xia { background: var(--gold); }
+.chars-row { display: flex; gap: 5px; flex-wrap: wrap; }
+.char-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 34px; }
+.char-glyph { font-size: 1.35rem; font-weight: 600; color: var(--ink); line-height: 1; }
+.tone-tag { font-size: 0.6rem; font-weight: 700; padding: 1px 5px; border-radius: 2px; white-space: nowrap; letter-spacing: 0.04em; }
+.tone-ping  { background: rgba(192,57,43,0.1);  color: var(--ping); border: 1px solid rgba(192,57,43,0.28); }
+.tone-ze    { background: rgba(26,107,58,0.1);  color: var(--ze);   border: 1px solid rgba(26,107,58,0.28); }
+.tone-unknown { background: rgba(150,150,150,0.1); color: #999; border: 1px solid rgba(150,150,150,0.25); }
+.verse-separator { height: 1px; background: linear-gradient(90deg,transparent,rgba(184,134,11,0.28),transparent); margin: 2px 0; }
+
+.checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check-item {
+  display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px;
+  border-radius: 4px; background: rgba(255,255,255,0.38); border: 1px solid rgba(184,134,11,0.18);
+}
+.check-icon { font-size: 0.95rem; flex-shrink: 0; margin-top: 1px; }
+.check-name { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px; color: var(--gold); }
+.check-desc { font-size: 0.76rem; color: rgba(26,10,0,0.62); line-height: 1.45; }
+
+.verdict-box {
+  display: flex; align-items: center; gap: 14px; padding: 15px 18px;
+  border-radius: 4px; margin-top: 18px; border: 1px solid;
+}
+.verdict-pass { background: rgba(26,107,58,0.07); border-color: rgba(26,107,58,0.28); color: var(--ze); }
+.verdict-warn { background: rgba(192,125,11,0.07); border-color: rgba(192,125,11,0.28); color: var(--warn-c); }
+.verdict-fail { background: rgba(192,57,43,0.06); border-color: rgba(192,57,43,0.22); color: var(--fail); }
+.verdict-icon { font-size: 1.7rem; flex-shrink: 0; }
+.verdict-text strong { display: block; font-size: 1rem; letter-spacing: 0.08em; margin-bottom: 3px; }
+.verdict-text p { font-size: 0.82rem; opacity: 0.85; line-height: 1.55; }
+
+.dz-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.dz-table th {
+  padding: 7px 10px; text-align: center;
+  background: rgba(184,134,11,0.12); border: 1px solid rgba(184,134,11,0.22);
+  font-weight: 700; letter-spacing: 0.05em; color: var(--gold);
+}
+.dz-table td { padding: 8px 10px; text-align: center; border: 1px solid rgba(184,134,11,0.15); color: var(--ink); }
+.dz-table tr:nth-child(even) td { background: rgba(255,255,255,0.3); }
+.dz-table td.char { font-size: 1.15rem; font-weight: 700; }
+.dz-pos-tag { display: inline-block; padding: 1px 6px; border-radius: 10px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; }
+.pos-n   { background: rgba(52,100,180,0.12); color: #2a5cb0; border: 1px solid rgba(52,100,180,0.25); }
+.pos-v   { background: rgba(140,30,140,0.1);  color: #8b008b; border: 1px solid rgba(140,30,140,0.22); }
+.pos-a   { background: rgba(192,57,43,0.1);   color: var(--vermilion); border: 1px solid rgba(192,57,43,0.22); }
+.pos-d   { background: rgba(26,107,58,0.1);   color: var(--ze); border: 1px solid rgba(26,107,58,0.22); }
+.pos-num { background: rgba(184,134,11,0.12); color: var(--gold); border: 1px solid rgba(184,134,11,0.3); }
+.pos-q   { background: rgba(0,130,130,0.1);   color: #007a7a; border: 1px solid rgba(0,130,130,0.22); }
+.pos-m   { background: rgba(100,100,100,0.1); color: #666; border: 1px solid rgba(100,100,100,0.2); }
+.pos-p   { background: rgba(180,100,0,0.1);   color: #a05000; border: 1px solid rgba(180,100,0,0.22); }
+.pos-x   { background: rgba(180,180,180,0.12); color: #aaa; border: 1px solid #ddd; }
+.dz-match-good { color: var(--match); font-weight: 700; }
+.dz-match-ok   { color: var(--warn-c); font-weight: 700; }
+.dz-match-bad  { color: var(--fail); font-weight: 700; }
+
+.score-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.score-label { font-size: 0.8rem; color: var(--gold); font-weight: 700; white-space: nowrap; min-width: 52px; }
+.score-bar-wrap { flex: 1; height: 10px; background: rgba(184,134,11,0.15); border-radius: 5px; overflow: hidden; }
+.score-bar { height: 100%; border-radius: 5px; transition: width 0.6s ease; }
+.bar-good { background: linear-gradient(90deg, #2ecc71, #27ae60); }
+.bar-warn { background: linear-gradient(90deg, #f39c12, #e67e22); }
+.bar-bad  { background: linear-gradient(90deg, #e74c3c, #c0392b); }
+.pct-good { color: var(--match); font-weight: 700; font-size: 0.8rem; min-width: 36px; text-align: right; }
+.pct-warn { color: var(--warn-c); font-weight: 700; font-size: 0.8rem; min-width: 36px; text-align: right; }
+.pct-bad  { color: var(--fail); font-weight: 700; font-size: 0.8rem; min-width: 36px; text-align: right; }
+
+.legend { display: flex; gap: 16px; align-items: center; margin-bottom: 13px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.78rem; color: rgba(26,10,0,0.68); }
+.legend-dot { width: 26px; height: 15px; border-radius: 2px; display: inline-block; }
+
+.error-msg {
+  background: rgba(192,57,43,0.07); border: 1px solid rgba(192,57,43,0.25);
+  border-radius: 4px; padding: 12px 16px; color: var(--vermilion); font-size: 0.88rem;
+}
+
+@media (max-width: 600px) {
+  .couplet-inputs { grid-template-columns: 1fr; }
+  .checks-grid { grid-template-columns: 1fr; }
+  .header h1 { font-size: 1.9rem; }
+  .dz-table { font-size: 0.74rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <header class="header">
+    <h1>对联检测工具</h1>
+    <div class="subtitle">平仄 · 对仗 · 词性 · 综合评分</div>
+  </header>
+
+  <div class="couplet-inputs">
+    <div class="input-group">
+      <div class="input-label"><span class="label-badge">上</span>上联（出句）</div>
+      <textarea id="shang" placeholder="请输入上联，如：春回大地千山秀"></textarea>
+    </div>
+    <div class="input-group">
+      <div class="input-label"><span class="label-badge xia">下</span>下联（对句）</div>
+      <textarea id="xia" placeholder="请输入下联，如：日暖神州万木荣"></textarea>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="analyze()">开 始 检 测</button>
+    <button class="btn btn-secondary" onclick="loadExample()">示 例</button>
+    <button class="btn btn-secondary" onclick="clearAll()">清 空</button>
+  </div>
+
+  <div id="result" class="result-section"></div>
+</div>
+
+<script>
+// ══════════════════════
+//  TONE DATABASE
+// ══════════════════════
+const TONE_DB = {
+  春:['ping'],夏:['ze'],秋:['ping'],冬:['ping'],风:['ping'],雨:['ze'],雪:['ze'],云:['ping'],
+  山:['ping'],水:['ze'],花:['ping'],草:['ze'],红:['ping'],绿:['ze'],青:['ping'],白:['ze'],
+  高:['ping'],低:['ping'],大:['ze'],小:['ze'],日:['ze'],月:['ze'],星:['ping'],天:['ping'],
+  地:['ze'],海:['ze'],河:['ping'],江:['ping'],来:['ping'],去:['ze'],生:['ping'],死:['ze'],
+  古:['ze'],今:['ping'],是:['ze'],非:['ping'],家:['ping'],国:['ze'],年:['ping'],万:['ze'],
+  千:['ping'],百:['ze'],十:['ze'],诗:['ping'],书:['ping'],礼:['ze'],人:['ping'],民:['ping'],
+  心:['ping'],意:['ze'],光:['ping'],明:['ping'],新:['ping'],旧:['ze'],开:['ping'],关:['ping'],
+  门:['ping'],窗:['ping'],东:['ping'],西:['ping'],南:['ping'],北:['ze'],前:['ping'],后:['ze'],
+  左:['ze'],右:['ze'],上:['ze'],下:['ze'],中:['ping'],外:['ze'],
+  长:['ping','ze'],重:['ping','ze'],行:['ping','ze'],看:['ping','ze'],更:['ping','ze'],强:['ping','ze'],
+  回:['ping'],处:['ze'],秀:['ze'],荣:['ping'],暖:['ze'],神:['ping'],州:['ping'],木:['ze'],
+  和:['ping'],气:['ze'],里:['ze'],竹:['ze'],梅:['ping'],兰:['ping'],菊:['ze'],松:['ping'],
+  柏:['ze'],桃:['ping'],李:['ze'],柳:['ze'],清:['ping'],浊:['ze'],阴:['ping'],阳:['ping'],
+  龙:['ping'],凤:['ze'],虎:['ze'],鹤:['ze'],笑:['ze'],泪:['ze'],歌:['ping'],舞:['ze'],
+  情:['ping'],义:['ze'],信:['ze'],知:['ping'],识:['ze'],学:['ze'],思:['ping'],文:['ping'],
+  武:['ze'],道:['ze'],德:['ze'],真:['ping'],善:['ze'],美:['ze'],深:['ping'],浅:['ze'],
+  远:['ze'],近:['ze'],静:['ze'],动:['ze'],空:['ping'],满:['ze'],黄:['ping'],金:['ping'],
+  玉:['ze'],银:['ping'],鸟:['ze'],鱼:['ping'],虫:['ping'],烟:['ping'],霞:['ping'],雾:['ze'],
+  露:['ze'],晨:['ping'],昏:['ping'],宵:['ping'],夜:['ze'],岁:['ze'],时:['ping'],笔:['ze'],
+  墨:['ze'],纸:['ze'],砚:['ze'],楼:['ping'],台:['ping'],亭:['ping'],阁:['ze'],城:['ping'],
+  乡:['ping'],野:['ze'],田:['ping'],桥:['ping'],路:['ze'],车:['ping'],船:['ping'],友:['ze'],
+  朋:['ping'],师:['ping'],弟:['ze'],父:['ze'],母:['ze'],子:['ze'],女:['ze'],茶:['ping'],
+  酒:['ze'],声:['ping'],音:['ping'],玄:['ping'],宇:['ze'],宙:['ze'],洪:['ping'],荒:['ping'],
+  寒:['ping'],三:['ping'],灯:['ping'],火:['ze'],节:['ze'],华:['ping'],鸿:['ping'],志:['ze'],
+  碧:['ze'],波:['ping'],荡:['ze'],丽:['ze'],新:['ping'],象:['ze'],爆:['ze'],除:['ping'],
+  符:['ping'],换:['ze'],争:['ping'],起:['ze'],好:['ze'],坏:['ze'],快:['ze'],慢:['ze'],
+  忙:['ping'],闲:['ping'],多:['ping'],少:['ze'],厚:['ze'],薄:['ping','ze'],香:['ping'],
+  臭:['ze'],甜:['ping'],苦:['ze'],弱:['ze'],硬:['ze'],软:['ze'],老:['ze'],壮:['ze'],
+  幼:['ze'],画:['ze'],写:['ze'],读:['ze'],名:['ping'],利:['ze'],富:['ze'],贵:['ze'],
+  忠:['ping'],孝:['ze'],仁:['ping'],平:['ping'],安:['ping'],宁:['ping'],喜:['ze'],怒:['ze'],
+  哀:['ping'],幸:['ze'],福:['ze'],难:['ping','ze'],魂:['ping'],梦:['ze'],缘:['ping'],命:['ze'],
+  游:['ping'],玩:['ping'],趣:['ze'],健:['ze'],康:['ping'],寿:['ze'],禄:['ze'],代:['ze'],
+  爱:['ze'],恨:['ze'],仇:['ping'],土:['ze'],宝:['ze'],珍:['ping'],奇:['ping'],同:['ping'],
+  异:['ze'],合:['ze'],分:['ping'],热:['ze'],冷:['ze'],温:['ping'],凉:['ping'],刚:['ping'],
+  柔:['ping'],无:['ping'],有:['ze'],点:['ze'],迎:['ping'],辞:['ping'],壁:['ze'],立:['ze'],
+  仞:['ze'],欲:['ze'],则:['ze'],纳:['ze'],川:['ping'],容:['ping'],乃:['ze'],涯:['ping'],
+  勤:['ping'],径:['ze'],翠:['ze'],泉:['ping'],鸣:['ping'],峰:['ping'],峻:['ze'],雄:['ping'],
+  伟:['ze'],阔:['ze'],湖:['ping'],潋:['ze'],滟:['ze'],初:['ping'],晴:['ping'],方:['ping'],
+  亦:['ze'],雨:['ze'],穷:['ping'],目:['ze'],极:['ze'],层:['ping'],帆:['ping'],影:['ze'],
+  尽:['ze'],故:['ze'],孤:['ping'],直:['ze'],落:['ze'],圆:['ping'],照:['ze'],映:['ze'],
+  流:['ping'],涌:['ze'],送:['ze'],帘:['ping'],翠:['ze'],卷:['ze'],西:['ping'],风:['ping'],
+  乘:['ping'],风:['ping'],破:['ze'],浪:['ze'],挂:['ze'],云:['ping'],帆:['ping'],沧:['ping'],
+  海:['ze'],桑:['ping'],田:['ping'],
+};
+
+// ══════════════════════
+//  POS DATABASE（词性）
+// ══════════════════════
+const POS_DB = {
+  // 名词-自然
+  春:'n',夏:'n',秋:'n',冬:'n',风:'n',雨:'n',雪:'n',云:'n',山:'n',水:'n',
+  花:'n',草:'n',日:'n',月:'n',星:'n',天:'n',地:'n',海:'n',河:'n',江:'n',
+  湖:'n',溪:'n',潭:'n',泉:'n',烟:'n',霞:'n',雾:'n',露:'n',冰:'n',霜:'n',
+  // 名词-时间
+  晨:'n',昏:'n',宵:'n',夜:'n',年:'n',岁:'n',时:'n',朝:'n',暮:'n',
+  // 名词-植物
+  梅:'n',竹:'n',兰:'n',菊:'n',松:'n',柏:'n',桃:'n',李:'n',柳:'n',荷:'n',
+  // 名词-动物
+  龙:'n',凤:'n',虎:'n',鹤:'n',鸟:'n',鱼:'n',虫:'n',马:'n',燕:'n',雁:'n',
+  // 名词-建筑/地方
+  楼:'n',台:'n',亭:'n',阁:'n',城:'n',乡:'n',野:'n',田:'n',桥:'n',路:'n',门:'n',窗:'n',
+  // 名词-人物
+  人:'n',民:'n',友:'n',朋:'n',师:'n',弟:'n',父:'n',母:'n',子:'n',女:'n',君:'n',臣:'n',
+  // 名词-文化
+  诗:'n',书:'n',画:'n',笔:'n',墨:'n',纸:'n',砚:'n',茶:'n',酒:'n',
+  金:'n',玉:'n',银:'n',宝:'n',
+  // 名词-抽象
+  情:'n',义:'n',礼:'n',信:'n',道:'n',德:'n',名:'n',利:'n',
+  心:'n',意:'n',志:'n',魂:'n',梦:'n',缘:'n',命:'n',福:'n',
+  // 方位词
+  东:'m',西:'m',南:'m',北:'m',上:'m',下:'m',前:'m',后:'m',左:'m',右:'m',中:'m',外:'m',内:'m',
+  // 数词
+  万:'num',千:'num',百:'num',十:'num',一:'num',二:'num',三:'num',四:'num',
+  五:'num',六:'num',七:'num',八:'num',九:'num',零:'num',亿:'num',兆:'num',
+  // 量词
+  里:'q',尺:'q',寸:'q',丈:'q',声:'q',层:'q',仞:'q',点:'q',川:'q',
+  // 动词
+  来:'v',去:'v',生:'v',死:'v',开:'v',关:'v',走:'v',停:'v',看:'v',听:'v',说:'v',想:'v',
+  知:'v',识:'v',学:'v',思:'v',爱:'v',恨:'v',笑:'v',飞:'v',落:'v',升:'v',降:'v',
+  回:'v',行:'v',争:'v',起:'v',照:'v',映:'v',流:'v',涌:'v',迎:'v',送:'v',辞:'v',换:'v',
+  纳:'v',立:'v',包:'v',含:'v',破:'v',挂:'v',卷:'v',
+  // 形容词
+  红:'a',绿:'a',青:'a',白:'a',黄:'a',碧:'a',丽:'a',高:'a',低:'a',大:'a',小:'a',
+  深:'a',浅:'a',远:'a',近:'a',静:'a',空:'a',满:'a',新:'a',旧:'a',古:'a',
+  好:'a',坏:'a',美:'a',丑:'a',快:'a',慢:'a',忙:'a',闲:'a',多:'a',少:'a',
+  厚:'a',薄:'a',香:'a',甜:'a',苦:'a',强:'a',弱:'a',硬:'a',软:'a',
+  老:'a',壮:'a',清:'a',真:'a',善:'a',忠:'a',孝:'a',仁:'a',明:'a',暗:'a',
+  雄:'a',伟:'a',阔:'a',峻:'a',寒:'a',长:'a',短:'a',冷:'a',热:'a',
+  // 副词
+  更:'d',亦:'d',也:'d',都:'d',尽:'d',初:'d',方:'d',正:'d',乃:'d',
+  // 代词
+  我:'p',你:'p',他:'p',她:'p',此:'p',那:'p',何:'p',谁:'p',
+};
+
+const POS_NAME  = { n:'名词', v:'动词', a:'形容词', d:'副词', num:'数词', q:'量词', m:'方位词', p:'代词', x:'未知' };
+const POS_CLASS = { n:'pos-n', v:'pos-v', a:'pos-a', d:'pos-d', num:'pos-num', q:'pos-q', m:'pos-m', p:'pos-p', x:'pos-x' };
+
+// 词性兼容度: 2=工对, 1=宽对, 0=失对
+const POS_COMPAT = {
+  n:   { n:2, m:1, q:1, v:0, a:0, d:0, num:0, p:0, x:0 },
+  m:   { m:2, n:1, q:1, v:0, a:0, d:0, num:0, p:0, x:0 },
+  v:   { v:2, a:1, d:0, n:0, m:0, q:0, num:0, p:0, x:0 },
+  a:   { a:2, v:1, d:1, n:0, m:0, q:0, num:0, p:0, x:0 },
+  d:   { d:2, a:1, v:1, n:0, m:0, q:0, num:0, p:0, x:0 },
+  num: { num:2, q:1, n:0, v:0, a:0, d:0, m:0, p:0, x:0 },
+  q:   { q:2, num:1, n:1, v:0, a:0, d:0, m:0, p:0, x:0 },
+  p:   { p:2, n:1, v:0, a:0, d:0, q:0, num:0, m:0, x:0 },
+  x:   { x:1, n:0, v:0, a:0, d:0, q:0, num:0, m:0, p:0 },
+};
+
+function getPos(c) { return POS_DB[c] || 'x'; }
+function getTone(c) { return TONE_DB[c] || null; }
+function getPrimaryTone(c) { const t=getTone(c); return t?t[0]:null; }
+function getDisplayTone(c) {
+  const t=getTone(c);
+  if(!t) return {label:'?',type:'unknown'};
+  if(t.length===2) return {label:'平/仄',type:'ping'};
+  return t[0]==='ping'?{label:'平',type:'ping'}:{label:'仄',type:'ze'};
+}
+function compat(p1,p2){ return (POS_COMPAT[p1]||POS_COMPAT.x)[p2]??0; }
+
+function sClass(s){ return s>=0.7?'good':s>=0.45?'warn':'bad'; }
+function barClass(s){ return s>=0.7?'bar-good':s>=0.45?'bar-warn':'bar-bad'; }
+function pctClass(s){ return s>=0.7?'pct-good':s>=0.45?'pct-warn':'pct-bad'; }
+
+// ══════════════════════
+//  TONE CHECK
+// ══════════════════════
+function checkTone(shang, xia){
+  const res=[];
+  const lenMatch=shang.length===xia.length;
+  res.push({name:'字数相等',pass:lenMatch,
+    desc:lenMatch?`上下联均为 ${shang.length} 字`:`上联 ${shang.length} 字，下联 ${xia.length} 字`});
+
+  const st=getPrimaryTone(shang.at(-1)), xt=getPrimaryTone(xia.at(-1));
+  const tailOk=st==='ze'&&xt==='ping';
+  res.push({name:'尾字仄起平收',pass:tailOk,warn:!tailOk&&(st==='ze'||xt==='ping'),
+    desc:tailOk?'上联仄声收尾，下联平声收尾 ✓'
+      :`上联尾「${shang.at(-1)}」${st?(st==='ze'?'仄':'平'):'?'} · 下联尾「${xia.at(-1)}」${xt?(xt==='ping'?'平':'仄'):'?'}，应为上仄下平`});
+
+  if(lenMatch){
+    let opp=0,tot=0;
+    for(let i=0;i<shang.length;i++){
+      const a=getPrimaryTone(shang[i]),b=getPrimaryTone(xia[i]);
+      if(a&&b){tot++;if(a!==b)opp++;}
+    }
+    const r=tot>0?opp/tot:0;
+    res.push({name:'对应位置平仄相反',pass:r>=0.6,warn:r>=0.4&&r<0.6,
+      desc:tot>0?`可检测 ${tot} 处，相对 ${opp} 处（${Math.round(r*100)}%）${r>=0.6?'✓':'，建议≥60%'}`:'声调信息不足'});
+
+    if(shang.length>=4){
+      const ev=[1,3,5].filter(i=>i<shang.length);
+      let eo=0,et=0;
+      for(const i of ev){const a=getPrimaryTone(shang[i]),b=getPrimaryTone(xia[i]);if(a&&b){et++;if(a!==b)eo++;}}
+      if(et>0) res.push({name:'二四六字平仄相对',pass:eo===et,warn:eo>0&&eo<et,
+        desc:`关键节奏位相对 ${eo}/${et} 处${eo===et?' ✓':''}`});
+    }
+  }
+  return res;
+}
+
+// ══════════════════════
+//  DUIZHANG CHECK
+// ══════════════════════
+function checkDuizhang(shang, xia){
+  if(shang.length!==xia.length) return {rows:[],score:0,checks:[]};
+  const rows=[];
+  let total=0,max=0;
+
+  for(let i=0;i<shang.length;i++){
+    const sc=shang[i],xc=xia[i];
+    const sp=getPos(sc),xp=getPos(xc);
+    const c=compat(sp,xp);
+    total+=c; max+=2;
+    let label,cls;
+    if(c===2){label='工对';cls='dz-match-good';}
+    else if(c===1){label='宽对';cls='dz-match-ok';}
+    else if(sp==='x'||xp==='x'){label='待查';cls='dz-match-ok';}
+    else{label='失对';cls='dz-match-bad';}
+    rows.push({pos:i+1,sc,xc,sp,xp,c,label,cls});
+  }
+
+  const score=max>0?total/max:0;
+  const checks=[];
+
+  // 叠字
+  const sRep=[...shang].filter((c,i,a)=>a.indexOf(c)<i);
+  const xRep=[...xia].filter((c,i,a)=>a.indexOf(c)<i);
+  if(sRep.length>0||xRep.length>0){
+    const both=sRep.length>0&&xRep.length>0;
+    checks.push({name:'叠字对仗',pass:both,
+      desc:both?`上联「${sRep.join('、')}」与下联「${xRep.join('、')}」叠字呼应 ✓`
+        :sRep.length>0?`上联含叠字「${sRep.join('、')}」，下联无叠字`:`下联含叠字「${xRep.join('、')}」，上联无叠字`});
+  }
+
+  // 颜色相对
+  const colors=new Set(['红','绿','青','白','黄','金','碧','紫','蓝','黑','灰','橙','丹','皂']);
+  const sCol=[...shang].filter(c=>colors.has(c));
+  const xCol=[...xia].filter(c=>colors.has(c));
+  if(sCol.length>0||xCol.length>0){
+    checks.push({name:'颜色词对仗',pass:sCol.length>0&&xCol.length>0,
+      desc:sCol.length>0&&xCol.length>0?`「${sCol.join('')}」对「${xCol.join('')}」，颜色相对 ✓`
+        :`颜色词未能形成对仗`});
+  }
+
+  // 数词相对
+  const nums=new Set(['一','二','三','四','五','六','七','八','九','十','百','千','万','亿']);
+  const sNum=[...shang].filter(c=>nums.has(c));
+  const xNum=[...xia].filter(c=>nums.has(c));
+  if(sNum.length>0||xNum.length>0){
+    checks.push({name:'数词对仗',pass:sNum.length>0&&xNum.length>0,
+      desc:sNum.length>0&&xNum.length>0?`「${sNum.join('')}」对「${xNum.join('')}」，数词相对 ✓`:`数词未能相对`});
+  }
+
+  // 工对比例
+  const gong=rows.filter(r=>r.c===2).length;
+  const kuan=rows.filter(r=>r.c===1).length;
+  const shi =rows.filter(r=>r.c===0&&r.sp!=='x'&&r.xp!=='x').length;
+  checks.push({name:'对仗质量统计',pass:gong>shang.length/3,
+    desc:`工对 ${gong} 处 · 宽对 ${kuan} 处 · 失对 ${shi} 处`});
+
+  return {rows,score,checks};
+}
+
+// ══════════════════════
+//  RENDER
+// ══════════════════════
+function renderCharRow(text,tag,isXia=false){
+  const cells=[...text].map(ch=>{
+    const t=getDisplayTone(ch);
+    const cls=t.type==='poly'?'tone-ping':`tone-${t.type}`;
+    return `<div class="char-cell"><span class="char-glyph">${ch}</span><span class="tone-tag ${cls}">${t.label}</span></div>`;
+  }).join('');
+  return `<div class="verse-row"><span class="verse-tag ${isXia?'xia':''}">${tag}</span><div class="chars-row">${cells}</div></div>`;
+}
+
+function scoreBar(score,label){
+  const pct=Math.round(score*100);
+  return `<div class="score-row">
+    <span class="score-label">${label}</span>
+    <div class="score-bar-wrap"><div class="score-bar ${barClass(score)}" style="width:${pct}%"></div></div>
+    <span class="${pctClass(score)}">${pct}%</span>
+  </div>`;
+}
+
+function analyze(){
+  const shang=document.getElementById('shang').value.trim().replace(/\s/g,'');
+  const xia=document.getElementById('xia').value.trim().replace(/\s/g,'');
+  const el=document.getElementById('result');
+
+  if(!shang||!xia){
+    el.innerHTML=`<div class="error-msg">⚠ 请同时输入上联和下联后再检测</div>`;
+    el.className='result-section show'; return;
+  }
+
+  const toneChecks=checkTone(shang,xia);
+  const dz=checkDuizhang(shang,xia);
+
+  const toneScore=toneChecks.filter(c=>c.pass).length/toneChecks.length;
+  const overall=(toneScore+dz.score)/2;
+
+  const vClass=overall>=0.65?'verdict-pass':overall>=0.4?'verdict-warn':'verdict-fail';
+  const vIcon =overall>=0.65?'🎊':overall>=0.4?'📋':'✏️';
+  const vTitle=overall>=0.65?'佳联！平仄谐和，对仗工整':overall>=0.4?'尚可，可进一步打磨':'平仄或对仗有较多问题，建议修改';
+
+  const toneHtml=toneChecks.map(c=>`
+    <div class="check-item">
+      <span class="check-icon">${c.pass?'✅':c.warn?'⚠️':'❌'}</span>
+      <div><div class="check-name">${c.name}</div><div class="check-desc">${c.desc}</div></div>
+    </div>`).join('');
+
+  const dzRowsHtml=dz.rows.map(r=>`
+    <tr>
+      <td>${r.pos}</td>
+      <td class="char">${r.sc}</td>
+      <td><span class="dz-pos-tag ${POS_CLASS[r.sp]||'pos-x'}">${POS_NAME[r.sp]||'未知'}</span></td>
+      <td class="char">${r.xc}</td>
+      <td><span class="dz-pos-tag ${POS_CLASS[r.xp]||'pos-x'}">${POS_NAME[r.xp]||'未知'}</span></td>
+      <td class="${r.cls}">${r.label}</td>
+    </tr>`).join('');
+
+  const dzChecksHtml=dz.checks.map(c=>`
+    <div class="check-item">
+      <span class="check-icon">${c.pass?'✅':'⚠️'}</span>
+      <div><div class="check-name">${c.name}</div><div class="check-desc">${c.desc}</div></div>
+    </div>`).join('');
+
+  el.innerHTML=`
+    <div class="result-card">
+      <h3>▸ 平仄标注</h3>
+      <div class="legend">
+        <div class="legend-item"><span class="legend-dot" style="background:rgba(192,57,43,0.12);border:1px solid rgba(192,57,43,0.28)"></span>平声</div>
+        <div class="legend-item"><span class="legend-dot" style="background:rgba(26,107,58,0.12);border:1px solid rgba(26,107,58,0.28)"></span>仄声</div>
+        <div class="legend-item"><span class="legend-dot" style="background:rgba(150,150,150,0.1);border:1px solid #ddd"></span>未收录</div>
+      </div>
+      <div class="verse-display">
+        ${renderCharRow(shang,'上联')}
+        <div class="verse-separator"></div>
+        ${renderCharRow(xia,'下联',true)}
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h3>▸ 平仄规则检测</h3>
+      <div class="checks-grid">${toneHtml}</div>
+      ${scoreBar(toneScore,'平仄评分')}
+    </div>
+
+    <div class="result-card">
+      <h3>▸ 对仗检测 — 逐字词性分析</h3>
+      ${shang.length===xia.length?`
+      <div style="overflow-x:auto;margin-bottom:14px">
+        <table class="dz-table">
+          <thead><tr><th>位置</th><th>上联字</th><th>词性</th><th>下联字</th><th>词性</th><th>对仗</th></tr></thead>
+          <tbody>${dzRowsHtml}</tbody>
+        </table>
+      </div>
+      ${scoreBar(dz.score,'对仗评分')}
+      ${dz.checks.length?`<div class="checks-grid" style="margin-top:14px">${dzChecksHtml}</div>`:''}
+      `:`<div class="error-msg">⚠ 上下联字数不等，无法进行逐字对仗分析</div>`}
+    </div>
+
+    <div class="result-card">
+      <h3>▸ 综合评定</h3>
+      ${scoreBar(overall,'综合得分')}
+      <div class="verdict-box ${vClass}">
+        <div class="verdict-icon">${vIcon}</div>
+        <div class="verdict-text">
+          <strong>${vTitle}</strong>
+          <p>平仄 ${Math.round(toneScore*100)}分 · 对仗 ${Math.round(dz.score*100)}分 · 综合 ${Math.round(overall*100)}分（满分100）</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <h3>▸ 规则简介</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:0.8rem;line-height:1.95;color:rgba(26,10,0,0.72);padding-left:4px">
+        <p>① <strong>仄起平收</strong>：上联末仄，下联末平</p>
+        <p>② <strong>平仄相对</strong>：对应位置平仄相反</p>
+        <p>③ <strong>词性相对</strong>：名对名，动对动，形对形</p>
+        <p>④ <strong>字数相等</strong>：上下联字数必须相同</p>
+        <p>⑤ <strong>工对</strong>：同小类词相对，如天文对天文</p>
+        <p>⑥ <strong>宽对</strong>：同大类词相对，如名词对名词</p>
+        <p>⑦ <strong>颜色相对</strong>：红对绿，金对碧</p>
+        <p>⑧ <strong>数字相对</strong>：千对万，三对九</p>
+      </div>
+    </div>
+  `;
+  el.className='result-section show';
+}
+
+function clearAll(){
+  document.getElementById('shang').value='';
+  document.getElementById('xia').value='';
+  document.getElementById('result').className='result-section';
+}
+
+const EXAMPLES=[
+  ['春回大地千山秀','日暖神州万木荣'],
+  ['爆竹声声辞旧岁','梅花点点迎新春'],
+  ['海纳百川有容乃大','壁立千仞无欲则刚'],
+  ['书山有路勤为径','学海无涯苦作舟'],
+  ['春风送暖入屠苏','爆竹声中一岁除'],
+  ['两个黄鹂鸣翠柳','一行白鹭上青天'],
+];
+let exIdx=0;
+function loadExample(){
+  const e=EXAMPLES[exIdx++%EXAMPLES.length];
+  document.getElementById('shang').value=e[0];
+  document.getElementById('xia').value=e[1];
+  analyze();
+}
+</script>
+</body>
+</html>
