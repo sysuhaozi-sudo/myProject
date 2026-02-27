@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; img-src 'self';">
 <title>对联检测工具 · 平仄 & 对仗</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&display=swap" rel="stylesheet" crossorigin="anonymous">
 <style>
 :root {
   --ink: #1a0a00;
@@ -212,6 +213,13 @@ textarea::placeholder { color: rgba(26,10,0,0.28); font-size: 0.95rem; }
 
 <script>
 // ══════════════════════
+//  SECURITY: HTML Escaping
+// ══════════════════════
+const ESC_MAP = {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'};
+function escapeHtml(str) { return String(str).replace(/[&<>"']/g, c => ESC_MAP[c]); }
+const MAX_INPUT_LENGTH = 100;
+
+// ══════════════════════
 //  TONE DATABASE
 // ══════════════════════
 const TONE_DB = {
@@ -353,7 +361,7 @@ function checkTone(shang, xia){
   const tailOk=st==='ze'&&xt==='ping';
   res.push({name:'尾字仄起平收',pass:tailOk,warn:!tailOk&&(st==='ze'||xt==='ping'),
     desc:tailOk?'上联仄声收尾，下联平声收尾 ✓'
-      :`上联尾「${shang.at(-1)}」${st?(st==='ze'?'仄':'平'):'?'} · 下联尾「${xia.at(-1)}」${xt?(xt==='ping'?'平':'仄'):'?'}，应为上仄下平`});
+      :`上联尾「${escapeHtml(shang.at(-1))}」${st?(st==='ze'?'仄':'平'):'?'} · 下联尾「${escapeHtml(xia.at(-1))}」${xt?(xt==='ping'?'平':'仄'):'?'}，应为上仄下平`});
 
   if(lenMatch){
     let opp=0,tot=0;
@@ -406,8 +414,8 @@ function checkDuizhang(shang, xia){
   if(sRep.length>0||xRep.length>0){
     const both=sRep.length>0&&xRep.length>0;
     checks.push({name:'叠字对仗',pass:both,
-      desc:both?`上联「${sRep.join('、')}」与下联「${xRep.join('、')}」叠字呼应 ✓`
-        :sRep.length>0?`上联含叠字「${sRep.join('、')}」，下联无叠字`:`下联含叠字「${xRep.join('、')}」，上联无叠字`});
+      desc:both?`上联「${escapeHtml(sRep.join('、'))}」与下联「${escapeHtml(xRep.join('、'))}」叠字呼应 ✓`
+        :sRep.length>0?`上联含叠字「${escapeHtml(sRep.join('、'))}」，下联无叠字`:`下联含叠字「${escapeHtml(xRep.join('、'))}」，上联无叠字`});
   }
 
   // 颜色相对
@@ -416,7 +424,7 @@ function checkDuizhang(shang, xia){
   const xCol=[...xia].filter(c=>colors.has(c));
   if(sCol.length>0||xCol.length>0){
     checks.push({name:'颜色词对仗',pass:sCol.length>0&&xCol.length>0,
-      desc:sCol.length>0&&xCol.length>0?`「${sCol.join('')}」对「${xCol.join('')}」，颜色相对 ✓`
+      desc:sCol.length>0&&xCol.length>0?`「${escapeHtml(sCol.join(''))}」对「${escapeHtml(xCol.join(''))}」，颜色相对 ✓`
         :`颜色词未能形成对仗`});
   }
 
@@ -426,7 +434,7 @@ function checkDuizhang(shang, xia){
   const xNum=[...xia].filter(c=>nums.has(c));
   if(sNum.length>0||xNum.length>0){
     checks.push({name:'数词对仗',pass:sNum.length>0&&xNum.length>0,
-      desc:sNum.length>0&&xNum.length>0?`「${sNum.join('')}」对「${xNum.join('')}」，数词相对 ✓`:`数词未能相对`});
+      desc:sNum.length>0&&xNum.length>0?`「${escapeHtml(sNum.join(''))}」对「${escapeHtml(xNum.join(''))}」，数词相对 ✓`:`数词未能相对`});
   }
 
   // 工对比例
@@ -446,9 +454,9 @@ function renderCharRow(text,tag,isXia=false){
   const cells=[...text].map(ch=>{
     const t=getDisplayTone(ch);
     const cls=t.type==='poly'?'tone-ping':`tone-${t.type}`;
-    return `<div class="char-cell"><span class="char-glyph">${ch}</span><span class="tone-tag ${cls}">${t.label}</span></div>`;
+    return `<div class="char-cell"><span class="char-glyph">${escapeHtml(ch)}</span><span class="tone-tag ${cls}">${escapeHtml(t.label)}</span></div>`;
   }).join('');
-  return `<div class="verse-row"><span class="verse-tag ${isXia?'xia':''}">${tag}</span><div class="chars-row">${cells}</div></div>`;
+  return `<div class="verse-row"><span class="verse-tag ${isXia?'xia':''}">${escapeHtml(tag)}</span><div class="chars-row">${cells}</div></div>`;
 }
 
 function scoreBar(score,label){
@@ -467,6 +475,10 @@ function analyze(){
 
   if(!shang||!xia){
     el.innerHTML=`<div class="error-msg">⚠ 请同时输入上联和下联后再检测</div>`;
+    el.className='result-section show'; return;
+  }
+  if(shang.length>MAX_INPUT_LENGTH||xia.length>MAX_INPUT_LENGTH){
+    el.innerHTML=`<div class="error-msg">⚠ 输入长度不能超过 ${MAX_INPUT_LENGTH} 字</div>`;
     el.className='result-section show'; return;
   }
 
@@ -489,9 +501,9 @@ function analyze(){
   const dzRowsHtml=dz.rows.map(r=>`
     <tr>
       <td>${r.pos}</td>
-      <td class="char">${r.sc}</td>
+      <td class="char">${escapeHtml(r.sc)}</td>
       <td><span class="dz-pos-tag ${POS_CLASS[r.sp]||'pos-x'}">${POS_NAME[r.sp]||'未知'}</span></td>
-      <td class="char">${r.xc}</td>
+      <td class="char">${escapeHtml(r.xc)}</td>
       <td><span class="dz-pos-tag ${POS_CLASS[r.xp]||'pos-x'}">${POS_NAME[r.xp]||'未知'}</span></td>
       <td class="${r.cls}">${r.label}</td>
     </tr>`).join('');
