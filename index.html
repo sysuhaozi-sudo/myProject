@@ -440,6 +440,121 @@ function checkDuizhang(shang, xia){
 }
 
 // ══════════════════════
+//  TABOO CHECK（联律禁忌）
+// ══════════════════════
+function checkTaboos(shang, xia){
+  const res=[];
+  const sArr=[...shang], xArr=[...xia];
+
+  // ── 三平尾（大忌）──
+  if(shang.length>=3){
+    const sL3=sArr.slice(-3).map(getPrimaryTone);
+    const xL3=xArr.slice(-3).map(getPrimaryTone);
+    const sSP=sL3.every(t=>t==='ping');
+    const xSP=xL3.every(t=>t==='ping');
+    const ok=!sSP&&!xSP;
+    if(ok){
+      res.push({name:'三平尾（大忌）',pass:true,desc:'上下联末尾均无连续三平声 ✓'});
+    }else{
+      const p=[];
+      if(sSP) p.push(`上联末三字「${sArr.slice(-3).join('')}」连续三平`);
+      if(xSP) p.push(`下联末三字「${xArr.slice(-3).join('')}」连续三平`);
+      res.push({name:'三平尾（大忌）',pass:false,desc:p.join('；')+'，犯三平尾大忌'});
+    }
+  }
+
+  // ── 三仄尾 ──
+  if(shang.length>=3){
+    const sL3=sArr.slice(-3).map(getPrimaryTone);
+    const xL3=xArr.slice(-3).map(getPrimaryTone);
+    const sSZ=sL3.every(t=>t==='ze');
+    const xSZ=xL3.every(t=>t==='ze');
+    const ok=!sSZ&&!xSZ;
+    if(ok){
+      res.push({name:'三仄尾',pass:true,desc:'上下联末尾均无连续三仄声 ✓'});
+    }else{
+      const p=[];
+      if(sSZ) p.push(`上联末三字「${sArr.slice(-3).join('')}」连续三仄`);
+      if(xSZ) p.push(`下联末三字「${xArr.slice(-3).join('')}」连续三仄`);
+      res.push({name:'三仄尾',pass:false,warn:true,desc:p.join('；')+'，犯三仄尾'});
+    }
+  }
+
+  // ── 失替检测（同一联内二四六位置平仄应交替）──
+  if(shang.length>=4){
+    function findShiTi(line){
+      const pos=[1,3,5].filter(i=>i<line.length);
+      const tones=pos.map(i=>({p:i+1,ch:line[i],t:getPrimaryTone(line[i])})).filter(o=>o.t);
+      const fails=[];
+      for(let k=1;k<tones.length;k++){
+        if(tones[k].t===tones[k-1].t){
+          fails.push(`第${tones[k-1].p}字「${tones[k-1].ch}」与第${tones[k].p}字「${tones[k].ch}」同${tones[k].t==='ping'?'平':'仄'}`);
+        }
+      }
+      return fails;
+    }
+    const sf=findShiTi(sArr), xf=findShiTi(xArr);
+    const ok=sf.length===0&&xf.length===0;
+    if(ok){
+      res.push({name:'失替检测',pass:true,desc:'二四六位置平仄交替正常 ✓'});
+    }else{
+      const p=[];
+      if(sf.length) p.push('上联'+sf.join('、'));
+      if(xf.length) p.push('下联'+xf.join('、'));
+      res.push({name:'失替',pass:false,warn:true,desc:p.join('；')+'，节奏位应平仄交替'});
+    }
+  }
+
+  // ── 孤平检测（除尾字外仅一个平声）──
+  if(shang.length>=5){
+    function isGuPing(line){
+      const inner=line.slice(0,-1);
+      const pingCnt=inner.filter(c=>getPrimaryTone(c)==='ping').length;
+      const knownCnt=inner.filter(c=>getPrimaryTone(c)!==null).length;
+      return knownCnt>=3&&pingCnt<=1;
+    }
+    const sGP=isGuPing(sArr), xGP=isGuPing(xArr);
+    const ok=!sGP&&!xGP;
+    if(ok){
+      res.push({name:'孤平检测',pass:true,desc:'平声分布正常，无孤平 ✓'});
+    }else{
+      const p=[];
+      if(sGP){const cnt=sArr.slice(0,-1).filter(c=>getPrimaryTone(c)==='ping').length; p.push(`上联除尾字外仅${cnt}个平声字`);}
+      if(xGP){const cnt=xArr.slice(0,-1).filter(c=>getPrimaryTone(c)==='ping').length; p.push(`下联除尾字外仅${cnt}个平声字`);}
+      res.push({name:'孤平',pass:false,warn:true,desc:p.join('；')+'，疑似犯孤平'});
+    }
+  }
+
+  // ── 不规则重字检测 ──
+  const sMap=new Map(), xMap=new Map();
+  sArr.forEach((c,i)=>{if(!sMap.has(c))sMap.set(c,[]);sMap.get(c).push(i);});
+  xArr.forEach((c,i)=>{if(!xMap.has(c))xMap.set(c,[]);xMap.get(c).push(i);});
+  const irregChars=[],samePosChars=[];
+  for(const [c,sPos] of sMap){
+    if(xMap.has(c)){
+      const xPos=xMap.get(c);
+      let hasIrr=false,hasSame=false;
+      for(const si of sPos){for(const xi of xPos){if(si===xi)hasSame=true;else hasIrr=true;}}
+      if(hasIrr&&!irregChars.includes(c)) irregChars.push(c);
+      if(hasSame&&!samePosChars.includes(c)) samePosChars.push(c);
+    }
+  }
+  if(irregChars.length>0){
+    res.push({name:'不规则重字（大忌）',pass:false,
+      desc:`上下联在不同位置重复用字「${irregChars.join('、')}」，犯不规则重字大忌`});
+  }
+  if(samePosChars.length>0){
+    res.push({name:'同位重字',pass:false,warn:true,
+      desc:`上下联同一位置出现相同字「${samePosChars.join('、')}」，建议避免`});
+  }
+  if(irregChars.length===0&&samePosChars.length===0){
+    res.push({name:'重字检测',pass:true,desc:'上下联无重字 ✓'});
+  }
+
+  return res;
+}
+
+// ══════════════════════
 //  RENDER
 // ══════════════════════
 function renderCharRow(text,tag,isXia=false){
@@ -472,15 +587,23 @@ function analyze(){
 
   const toneChecks=checkTone(shang,xia);
   const dz=checkDuizhang(shang,xia);
+  const tabooChecks=checkTaboos(shang,xia);
 
   const toneScore=toneChecks.filter(c=>c.pass).length/toneChecks.length;
-  const overall=(toneScore+dz.score)/2;
+  const tabooScore=tabooChecks.length>0?tabooChecks.filter(c=>c.pass).length/tabooChecks.length:1;
+  const overall=(toneScore*0.3+dz.score*0.3+tabooScore*0.4);
 
   const vClass=overall>=0.65?'verdict-pass':overall>=0.4?'verdict-warn':'verdict-fail';
   const vIcon =overall>=0.65?'🎊':overall>=0.4?'📋':'✏️';
   const vTitle=overall>=0.65?'佳联！平仄谐和，对仗工整':overall>=0.4?'尚可，可进一步打磨':'平仄或对仗有较多问题，建议修改';
 
   const toneHtml=toneChecks.map(c=>`
+    <div class="check-item">
+      <span class="check-icon">${c.pass?'✅':c.warn?'⚠️':'❌'}</span>
+      <div><div class="check-name">${c.name}</div><div class="check-desc">${c.desc}</div></div>
+    </div>`).join('');
+
+  const tabooHtml=tabooChecks.map(c=>`
     <div class="check-item">
       <span class="check-icon">${c.pass?'✅':c.warn?'⚠️':'❌'}</span>
       <div><div class="check-name">${c.name}</div><div class="check-desc">${c.desc}</div></div>
@@ -538,13 +661,22 @@ function analyze(){
     </div>
 
     <div class="result-card">
+      <h3>▸ 联律禁忌检测</h3>
+      <div class="checks-grid">${tabooHtml}</div>
+      ${scoreBar(tabooScore,'联律评分')}
+    </div>
+
+    <div class="result-card">
       <h3>▸ 综合评定</h3>
-      ${scoreBar(overall,'综合得分')}
+      ${scoreBar(toneScore,'平仄')}
+      ${scoreBar(dz.score,'对仗')}
+      ${scoreBar(tabooScore,'联律')}
+      ${scoreBar(overall,'综合')}
       <div class="verdict-box ${vClass}">
         <div class="verdict-icon">${vIcon}</div>
         <div class="verdict-text">
           <strong>${vTitle}</strong>
-          <p>平仄 ${Math.round(toneScore*100)}分 · 对仗 ${Math.round(dz.score*100)}分 · 综合 ${Math.round(overall*100)}分（满分100）</p>
+          <p>平仄 ${Math.round(toneScore*100)}分 · 对仗 ${Math.round(dz.score*100)}分 · 联律 ${Math.round(tabooScore*100)}分 · 综合 ${Math.round(overall*100)}分（满分100）</p>
         </div>
       </div>
     </div>
@@ -560,6 +692,11 @@ function analyze(){
         <p>⑥ <strong>宽对</strong>：同大类词相对，如名词对名词</p>
         <p>⑦ <strong>颜色相对</strong>：红对绿，金对碧</p>
         <p>⑧ <strong>数字相对</strong>：千对万，三对九</p>
+        <p style="color:var(--fail)">⑨ <strong>三平尾（大忌）</strong>：末三字忌连续三平声</p>
+        <p>⑩ <strong>三仄尾</strong>：末三字忌连续三仄声</p>
+        <p style="color:var(--fail)">⑪ <strong>不规则重字（大忌）</strong>：上下联忌异位同字</p>
+        <p>⑫ <strong>失替</strong>：同联内二四六位平仄应交替</p>
+        <p>⑬ <strong>孤平</strong>：除尾字外忌仅存一个平声</p>
       </div>
     </div>
   `;
